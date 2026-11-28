@@ -1,59 +1,22 @@
-use serde::{Deserialize, Deserializer, Serialize};
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize};
 use std::sync::{Once, OnceLock};
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Clone, Debug)]
 pub struct Song {
-    #[serde(deserialize_with = "deserialize_song_id")]
     pub id: String,
     pub title: String,
     pub artist: String,
-    #[serde(default)]
-    pub charts: Vec<SongChart>,
+    pub chart_levels: [Option<String>; 5],
 }
 
 impl Song {
     pub fn chart_level_for_difficulty(&self, difficulty_index: i32) -> Option<&str> {
-        let difficulty_code = match difficulty_index {
-            0 => "BAS",
-            1 => "ADV",
-            2 => "EXP",
-            3 => "MAS",
-            4 => "ULT",
-            _ => return None,
-        };
-
-        self.charts
-            .iter()
-            .find(|chart| chart.difficulty == difficulty_code)
-            .map(|chart| chart.level.as_str())
-    }
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug)]
-pub struct SongChart {
-    pub difficulty: String,
-    pub level: String,
-}
-
-fn deserialize_song_id<'de, D>(deserializer: D) -> Result<String, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum SongIdValue {
-        String(String),
-        Integer(i64),
-        Unsigned(u64),
-    }
-
-    match SongIdValue::deserialize(deserializer)? {
-        SongIdValue::String(id) => Ok(id),
-        SongIdValue::Integer(id) => Ok(id.to_string()),
-        SongIdValue::Unsigned(id) => Ok(id.to_string()),
+        let difficulty_index = usize::try_from(difficulty_index).ok()?;
+        self.chart_levels
+            .get(difficulty_index)
+            .and_then(|level| level.as_deref())
     }
 }
 
@@ -67,7 +30,9 @@ pub struct RichPresenceConfig {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PresenceState {
-    Default { player_rating: Option<i32> },
+    Default {
+        player_rating: Option<i32>,
+    },
     UnknownSong {
         difficulty: i32,
         player_rating: Option<i32>,
@@ -190,6 +155,8 @@ pub(crate) struct HookConfig {
 
 #[derive(Copy, Clone)]
 pub(crate) struct HookTargetConfig {
+    // Offset from the signature start to the instruction to detour.
+    pub hook_offset: usize,
     pub overwrite_len: usize,
     pub fallback_rva: usize,
     pub pattern: &'static [PatternByte],
@@ -251,6 +218,13 @@ pub(crate) struct MemoryProbeStatus {
     pub difficulty: IntegerHookProbeStatus,
     pub player_rating: IntegerHookProbeStatus,
     pub play_state: PlayStateHookProbeStatus,
+    pub game_data: GameDataProbeStatus,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct GameDataProbeStatus {
+    pub get_music_data_addr: Option<usize>,
+    pub music_owner_addr: Option<usize>,
 }
 
 #[derive(Clone, Debug)]

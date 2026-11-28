@@ -274,6 +274,14 @@ pub fn log_memory_probe_status() {
         format_optional_addr(status.play_state.exit_target_addr),
         status.play_state.cached_value
     ));
+    log_message(format!(
+        "Memory probe: song lookup code (not called)={}",
+        format_optional_addr(status.game_data.get_music_data_addr)
+    ));
+    log_message(format!(
+        "Memory probe: checked song database owner={}",
+        format_optional_addr(status.game_data.music_owner_addr)
+    ));
 }
 
 pub fn log_stopped_playing() {

@@ -86,10 +86,7 @@ fn rating_label(player_rating: Option<i32>) -> Option<String> {
         })
 }
 
-fn display_player_rating(
-    config: &RichPresenceConfig,
-    player_rating: Option<i32>,
-) -> Option<i32> {
+fn display_player_rating(config: &RichPresenceConfig, player_rating: Option<i32>) -> Option<i32> {
     config.show_rating.then_some(player_rating).flatten()
 }
 
@@ -200,7 +197,10 @@ fn song_activity(
     let player_rating = display_player_rating(config, player_rating);
     let image_url = format!("{}{id}.webp", SONG_JACKET_BASE_URL, id = song.id);
     let subtitle = format!("Playing {} - {}", song.title, song.artist);
-    let state = playing_state_label(difficulty_state_label(Some(song), difficulty), player_rating);
+    let state = playing_state_label(
+        difficulty_state_label(Some(song), difficulty),
+        player_rating,
+    );
 
     activity::Activity::new()
         .name(config.game_name.clone())
@@ -247,7 +247,7 @@ pub(crate) fn resolve_playing_presence_state(
                 if let Some(song) = song.as_ref() {
                     log(format!("Now playing: {} - {}", song.title, song.artist));
                 } else {
-                    log(format!("Song ID {} not found in dataset", song_id));
+                    log(format!("Song ID {} not found in song data", song_id));
                 }
                 *last_song_id = song_id;
             }
@@ -345,19 +345,18 @@ fn update_presence(
             player_rating,
         } => match get_song_by_id(songs_by_id, *id) {
             Some(song) => {
-                let state_label =
-                    playing_state_label(difficulty_state_label(Some(&song), *difficulty), *player_rating);
+                let state_label = playing_state_label(
+                    difficulty_state_label(Some(&song), *difficulty),
+                    *player_rating,
+                );
                 (
-                    format!(
-                        "song {} - {} ({})",
-                        song.title, song.artist, state_label
-                    ),
+                    format!("song {} - {} ({})", song.title, song.artist, state_label),
                     song_activity(&song, *difficulty, *player_rating, config),
                 )
             }
             None => (
                 format!(
-                    "song id {} missing from dataset ({})",
+                    "song id {} missing from song data ({})",
                     id,
                     difficulty_label(*difficulty)
                 ),
